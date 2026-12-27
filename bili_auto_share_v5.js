@@ -1,6 +1,6 @@
 // ============================================================
-// B站刷视频 · 自动分享 v5.1 优化调优版（带界面 · 可打包独立 App）
-// 功能：竖屏视频流识别、标题/tag 筛选、B站好友分享、微信好友/QQ好友精确匹配分享、自动恢复
+// B站刷视频 · 自动分享 v5.2 稳定增强版（带界面 · 可打包独立 App）
+// 功能：竖屏视频流识别、标题/tag 快筛、B站/微信/QQ 精确匹配防误发、配置持久化、去重、日志查看、音量键秒停
 // 首次使用需开启本 App「无障碍服务」；详细用法见项目根目录《使用说明.md》
 // ============================================================
 "ui";
@@ -11,11 +11,11 @@ ui.layout(
     <vertical bg="#fb7299" padding="14 12 12 12">
       <horizontal gravity="center_vertical">
         <text text="B站自动分享 (≧▽≦)ﾉ" textSize="20sp" textStyle="bold" typeface="serif" textColor="#ffffff" layout_weight="1"/>
-        <text text="v5.1" textSize="11sp" typeface="monospace" textColor="#ffe4ec" marginRight="8"/>
+        <text text="v5.2" textSize="11sp" typeface="monospace" textColor="#ffe4ec" marginRight="8"/>
       </horizontal>
       <horizontal gravity="center_vertical" marginTop="3">
         <text text="哔哩哔哩 (゜-゜)つロ 干杯~" textSize="11sp" textColor="#ffe4ec" layout_weight="1"/>
-        <card cardBackgroundColor="#ffffff" cardCornerRadius="12" cardElevation="0dp" contentPadding="0">
+        <card id="accCard" cardBackgroundColor="#ffffff" cardCornerRadius="12" cardElevation="0dp" contentPadding="0">
           <text id="openAcc" text="去开启「无障碍服务」(・ω・)ノ" textSize="11sp" textColor="#fb7299" padding="8 4 8 4"/>
         </card>
       </horizontal>
@@ -78,16 +78,20 @@ ui.layout(
             <card cardBackgroundColor="#fff7fa" cardCornerRadius="12" cardElevation="0dp" contentPadding="8" marginTop="8">
               <vertical>
                 <text text="外部接收人（微信/QQ 好友必填，需完全匹配昵称）(・ω・)ノ" textSize="11sp" textColor="#e05a7b" textStyle="bold"/>
-                <text text="微信接收人昵称/群名（空格或逗号分隔）" textSize="11sp" textColor="#999999" marginTop="5"/>
+                <text text="微信接收人昵称/群名（默认空格或逗号分隔）" textSize="11sp" textColor="#999999" marginTop="5"/>
                 <card cardBackgroundColor="#ffffff" cardCornerRadius="10" cardElevation="0dp" contentPadding="0" marginTop="2">
-                  <input id="wechatTarget" hint="例如：张三 相亲相爱一家人" lines="2" inputType="textMultiLine" textSize="14sp"
+                  <input id="wechatTarget" hint="例如：文件传输助手 相亲相爱一家人" lines="2" inputType="textMultiLine" textSize="14sp"
                      bg="#00000000" padding="8" textColor="#222222"/>
                 </card>
-                <text text="QQ 接收人昵称/群名（空格或逗号分隔）" textSize="11sp" textColor="#999999" marginTop="6"/>
+                <text text="QQ 接收人昵称/群名（默认空格或逗号分隔）" textSize="11sp" textColor="#999999" marginTop="6"/>
                 <card cardBackgroundColor="#ffffff" cardCornerRadius="10" cardElevation="0dp" contentPadding="0" marginTop="2">
-                  <input id="qqTarget" hint="例如：张三 同学群" lines="2" inputType="textMultiLine" textSize="14sp"
+                  <input id="qqTarget" hint="例如：我的电脑 同学群" lines="2" inputType="textMultiLine" textSize="14sp"
                      bg="#00000000" padding="8" textColor="#222222"/>
                 </card>
+                <horizontal padding="2 6 2 0" gravity="center_vertical">
+                  <text text="昵称/群名含空格（仅按逗号/换行分隔）" textSize="11sp" textColor="#666666" layout_weight="1"/>
+                  <Switch id="targetStrictSep"/>
+                </horizontal>
               </vertical>
             </card>
           </vertical>
@@ -98,10 +102,10 @@ ui.layout(
             <text text="筛选规则 (≧∇≦)ﾉ" textSize="15sp" textStyle="bold" textColor="#fb7299" marginBottom="6"/>
             <text text="兴趣词 / 白名单（命中才发，留空则全发）(・∀・)" textSize="12sp" textColor="#999999"/>
             <card cardBackgroundColor="#f7f8fa" cardCornerRadius="12" cardElevation="0dp" contentPadding="0" marginTop="5">
-              <input id="whiteKeywords" hint="空格 / 逗号 / 顿号均可分隔，也可换行" text="mj 灭霸 灭建国 67 小浣熊 浣熊 鬼眼" lines="3" inputType="textMultiLine" textSize="15sp"
+              <input id="whiteKeywords" hint="例如：科普 编程 猫咪（空格 / 逗号 / 顿号分隔，留空全发）" text="" lines="3" inputType="textMultiLine" textSize="15sp"
                  bg="#00000000" padding="10" textColor="#222222"/>
             </card>
-            <text id="whitePreview" text="已识别 7 词：mj / 灭霸 / 灭建国 / 67 / 小浣熊 / 浣熊 / 鬼眼" textSize="11sp" textColor="#999999" marginTop="4"/>
+            <text id="whitePreview" text="已识别 0 词" textSize="11sp" textColor="#999999" marginTop="4"/>
             <text text="排除词 / 黑名单（命中直接跳过）" textSize="12sp" textColor="#999999" marginTop="9"/>
             <card cardBackgroundColor="#f7f8fa" cardCornerRadius="12" cardElevation="0dp" contentPadding="0" marginTop="5">
               <input id="blackKeywords" hint="空格 / 逗号 / 顿号均可分隔，也可换行" lines="2" inputType="textMultiLine" textSize="15sp"
@@ -149,6 +153,21 @@ ui.layout(
               </vertical>
             </horizontal>
             <text text="实际观看会在设定秒数上下随机浮动 0.5 秒，每个视频独立变化 (*^▽^*)" textSize="11sp" textColor="#999999" marginTop="6"/>
+            <card cardBackgroundColor="#fafafa" cardCornerRadius="10" cardElevation="0dp" contentPadding="0" marginTop="8">
+              <horizontal padding="8 4 8 4" gravity="center_vertical">
+                <text text="跳过已分享过的视频（防重复）" textSize="13sp" textColor="#333333" layout_weight="1"/>
+                <Switch id="skipDuplicate" checked="true"/>
+              </horizontal>
+            </card>
+            <horizontal gravity="center_vertical" marginTop="8">
+              <text id="historyHint" text="已记录 0 条分享历史" textSize="11sp" textColor="#999999" layout_weight="1"/>
+              <card cardBackgroundColor="#f7f8fa" cardCornerRadius="10" cardElevation="0dp" contentPadding="0" marginRight="6">
+                <text id="clearHistory" text="清空历史" textSize="11sp" textColor="#666666" padding="9 4 9 4"/>
+              </card>
+              <card cardBackgroundColor="#fff0f5" cardCornerRadius="10" cardElevation="0dp" contentPadding="0">
+                <text id="viewLog" text="查看日志" textSize="11sp" textColor="#fb7299" padding="9 4 9 4"/>
+              </card>
+            </horizontal>
           </vertical>
         </card>
       </vertical>
@@ -157,10 +176,10 @@ ui.layout(
     <card cardBackgroundColor="#ffffff" cardCornerRadius="0" cardElevation="4dp" contentPadding="12 8 12 8">
       <vertical>
         <horizontal>
-          <card cardBackgroundColor="#fb7299" cardCornerRadius="18" cardElevation="0dp" contentPadding="0" layout_weight="1" marginRight="5">
+          <card id="startCard" cardBackgroundColor="#fb7299" cardCornerRadius="18" cardElevation="0dp" contentPadding="0" layout_weight="1" marginRight="5">
             <text id="start" text="开始 (≧▽≦)" gravity="center" textColor="#ffffff" textSize="15sp" textStyle="bold" padding="10 9 10 9"/>
           </card>
-          <card cardBackgroundColor="#f1f2f5" cardCornerRadius="18" cardElevation="0dp" contentPadding="0" layout_weight="1" marginLeft="5">
+          <card id="stopCard" cardBackgroundColor="#f1f2f5" cardCornerRadius="18" cardElevation="0dp" contentPadding="0" layout_weight="1" marginLeft="5">
             <text id="stop" text="停止 (´･ω･`)" gravity="center" textColor="#555555" textSize="15sp" textStyle="bold" padding="10 9 10 9"/>
           </card>
         </horizontal>
@@ -180,6 +199,12 @@ var GAP_AFTER_SEND     = 600;   // 点发送后停留
 var FIND_SHARE_TRIES   = 6;     // 找"分享"按钮找几次（每次隔400ms）
 var LIVE_SKIP_WAIT     = 800;   // 认出直播间后等多久再滑走
 var LOG_FILE = "/sdcard/bili_log.txt";
+var LOG_MAX_BYTES = 512 * 1024;   // 日志文件超过 512KB 自动截断保留末尾
+var LOG_CHECK_EVERY = 50;         // 每写入 50 行检查一次文件体积
+var STORAGE_NAME = "bili_auto_share_v5";
+var MAX_SHARED_HISTORY = 200;     // 最多记住最近 200 条已分享视频
+var EXT_FAIL_BREAK_THRESHOLD = 2; // 外部平台连续未跳转/无入口达此次数后本次运行熔断跳过
+var SLEEP_CHUNK_MS = 200;         // 可中断等待的分段间隔
 
 var BILI_PKG = "tv.danmaku.bili";
 var PANEL_WAIT = 2500;          // 分享面板内找平台入口的总等待
@@ -210,9 +235,13 @@ var DEBUG_DUMP = false;
 
 var W = device.width, H = device.height;
 var stopFlag = false;
-var autoRunning = false; // 自动化线程是否正在运行（用于音量键停止判定）
+var autoRunning = false; // 自动化线程是否正在运行（用于防重入与音量键停止判定）
 var volumeMonitorRunning = false; // 媒体音量轮询兜底（部分机型按键回调不触发时靠音量变化判定）
 var VOLUME_POLL_MS = 200; // 媒体音量轮询间隔
+var logWriteCount = 0;
+var appStore = null;
+var sharedHistory = [];
+try { appStore = storages.create(STORAGE_NAME); } catch (eStore) { appStore = null; }
 
 // ===== 纯逻辑（可独立测试）=====
 // 本区域只做字符串/数组/正则运算，不调用任何设备或界面 API，
@@ -288,6 +317,43 @@ function splitTokens(text) {
     if (s !== "") out.push(s);
   }
   return out;
+}
+
+// 接收人分词：strictSep=true 时保留昵称/群名内部空格，仅按逗号/顿号/分号/竖线/换行分隔
+function splitTargets(text, strictSep) {
+  if (!strictSep) return splitTokens(text);
+  if (text === null || text === undefined) return [];
+  var arr = String(text).split(/[,，、;；|｜\r\n]+/);
+  var out = [];
+  for (var i = 0; i < arr.length; i++) {
+    var s = arr[i].trim();
+    if (s !== "") out.push(s);
+  }
+  return out;
+}
+
+// 归一化视频标题指纹（用于去重）
+function normalizeVideoKey(title) {
+  if (title === null || title === undefined) return "";
+  var s = cleanFeedTitle(title).toLowerCase();
+  s = s.replace(/[\s…\.。！!？?，,；;：:"'“”‘’()（）【】《》\[\]]+/g, "");
+  if (s.length > 40) s = s.substring(0, 40);
+  return s;
+}
+
+// 判断两个标题是否指同一视频（兼容截断标题与详情页完整标题）
+function isSameVideoTitle(beforeTitle, afterTitle, fullTitle) {
+  if (!beforeTitle || !afterTitle) return true;
+  var beforeClean = cleanFeedTitle(beforeTitle).replace(/[\s…\.。]+$/g, "");
+  var afterClean = cleanFeedTitle(afterTitle).replace(/[\s…\.。]+$/g, "");
+  var fullClean = fullTitle ? cleanFeedTitle(fullTitle).replace(/[\s…\.。]+$/g, "") : "";
+  var n1 = Math.min(6, beforeClean.length, afterClean.length);
+  if (n1 > 0 && beforeClean.substring(0, n1) === afterClean.substring(0, n1)) return true;
+  if (fullClean !== "") {
+    var n2 = Math.min(6, afterClean.length, fullClean.length);
+    if (n2 > 0 && afterClean.substring(0, n2) === fullClean.substring(0, n2)) return true;
+  }
+  return false;
 }
 
 // 关键词：基于 splitTokens，转小写、保序去重
@@ -950,10 +1016,36 @@ function isLandscape() {
 function rnd(a, b) { return random(a, b); }
 function sleepR(a, b) { sleep(rnd(a, b)); }
 
+// 可中断等待：按 SLEEP_CHUNK_MS 分段轮询 stopFlag，确保停止/音量键能秒响应
+function sleepInterruptible(ms) {
+  var remain = Math.max(0, ms | 0);
+  while (remain > 0 && !stopFlag) {
+    var chunk = remain > SLEEP_CHUNK_MS ? SLEEP_CHUNK_MS : remain;
+    sleep(chunk);
+    remain -= chunk;
+  }
+  return !stopFlag;
+}
+
+function rotateLogIfNeeded() {
+  try {
+    var jf = new java.io.File(LOG_FILE);
+    if (!jf.exists() || jf.length() <= LOG_MAX_BYTES) return;
+    var content = files.read(LOG_FILE);
+    var keepLen = Math.floor(LOG_MAX_BYTES * 0.5);
+    var tail = content.length > keepLen ? content.substring(content.length - keepLen) : content;
+    var firstNl = tail.indexOf("\n");
+    if (firstNl >= 0 && firstNl < tail.length - 1) tail = tail.substring(firstNl + 1);
+    files.write(LOG_FILE, "[分享] ===== 日志超过上限，已自动轮转保留最近内容 =====\n" + tail);
+  } catch (eRot) {}
+}
+
 function log(msg) {
   var line = "[分享] " + msg;
   try { console.log(line); } catch (e) {}
   try {
+    logWriteCount++;
+    if (logWriteCount % LOG_CHECK_EVERY === 0) rotateLogIfNeeded();
     var f = files.open(LOG_FILE, "a");
     f.write(line + "\n");
     f.close();
@@ -1025,18 +1117,6 @@ function visiblePkgInfo() {
     info.count = cnt;
     return info;
   } catch (e) { return info; }
-}
-
-function findNodeByText(name) {
-  var r = text(name).findOnce();
-  if (r) return r;
-  r = desc(name).findOnce();
-  if (r) return r;
-  r = textContains(name).findOnce();
-  if (r) return r;
-  r = descContains(name).findOnce();
-  if (r) return r;
-  return null;
 }
 
 // 右侧操作栏"分享"按钮：只精确匹配 desc/text 为 分享/转发（排除 分享，xx个分享 / 分享到微信 等）
@@ -1342,36 +1422,64 @@ function backToVideo(ms) {
   return ensureVerticalFeedReady(4000);
 }
 
-// 分享给单个好友：点分享 → 点头像 → 点发送 → 返回
+// 分享给单个 B 站好友：精确匹配昵称防误发 → 点发送 → 简单成功校验 → 返回
 function shareToFriend(name) {
   if (!openSharePanel()) return false;
 
-  var node = findNodeByText(name);
-  if (!node) { log("找不到好友：" + name); backToVideo(6000); return false; }
-
-  var target = node;
-  var p = node.parent();
-  if (p) {
-    var pb = p.bounds();
-    if (pb.width() > 0 && pb.height() > 0 && pb.width() < W * 0.3) target = p;
+  var raws = findRawExactNodes(name, BILI_PKG);
+  if (!raws || raws.length === 0) raws = findRawExactNodes(name, "");
+  if (!raws || raws.length === 0) {
+    log("找不到好友（需完全匹配）：" + name);
+    backToVideo(6000);
+    return false;
   }
-  clickNode(target);
-  log("已点头像：" + name);
-  sleep(GAP_PICK_FRIEND);
+
+  var targetRaw = raws[0];
+  var targetAnc = rawClickableAncestor(targetRaw, 4);
+  if (!targetAnc) {
+    try {
+      var p = targetRaw.parent();
+      if (p) {
+        var pb = p.bounds();
+        if (pb && pb.width() > 0 && pb.height() > 0 && pb.width() < W * 0.35) targetAnc = p;
+      }
+    } catch (eAnc) {}
+  }
+  if (!clickRawNode(targetAnc || targetRaw, null)) {
+    log("点击好友头像失败：" + name);
+    backToVideo(6000);
+    return false;
+  }
+  log("已点头像（精确匹配）：" + name);
+  sleepInterruptible(GAP_PICK_FRIEND);
+  if (stopFlag) { backToVideo(4000); return false; }
 
   var send = pickExactNode(collectNodeInfos(), ["发送"]);
-  if (send) {
-    click(send.cx, send.cy);
-    log("已点发送");
-  } else {
+  if (!send) {
     log("未找到发送按钮，本次不视为成功");
     backToVideo(6000);
     return false;
   }
-  sleep(GAP_AFTER_SEND);
+  if (!clickExactRawLabel("发送", BILI_PKG, send, 3)) click(send.cx, send.cy);
+  log("已点发送");
+
+  // 等待发送完成信号（出现成功文案、发送按钮消失或回到视频页）
+  var waitMs = 0, sentOk = false;
+  while (waitMs < 2400 && !stopFlag) {
+    sleep(300);
+    waitMs += 300;
+    var curNodes = collectNodeInfos();
+    if (nodeTextMatchesAny(curNodes, ["已发送", "发送成功", "分享成功"])) { sentOk = true; break; }
+    if (!pickExactNode(curNodes, ["发送"])) { sentOk = true; break; }
+    if (detectPageKind(curNodes, false) === "feed" && !hasSharePanelResidue()) { sentOk = true; break; }
+  }
+  if (!sentOk && !stopFlag) {
+    log("点发送后未确认关闭/成功，本次不计成功");
+  }
+  sleepInterruptible(GAP_AFTER_SEND);
 
   backToVideo(8000);
-  return true;
+  return sentOk;
 }
 
 // ================= 内容筛选（本地规则，不用 LLM） =================
@@ -1537,29 +1645,13 @@ function readTagsFromDetailPage() {
     }
     log("[tag补读] 已返回竖屏视频流");
 
-    // 5) 同一视频校验（Round 3 增强）：
+    // 5) 同一视频校验（统一走 isSameVideoTitle）
     var afterNodes = collectNodeInfos();
     var afterInfo = pickTitle(afterNodes);
     var afterTitle = afterInfo ? afterInfo.text : "";
-    if (beforeTitle !== "" && afterTitle !== "") {
-      var beforeClean = cleanFeedTitle(beforeTitle).replace(/[\s…\.。]+$/g, "");
-      var afterClean = cleanFeedTitle(afterTitle).replace(/[\s…\.。]+$/g, "");
-      var fullClean = (fullTitle !== "") ? cleanFeedTitle(fullTitle).replace(/[\s…\.。]+$/g, "") : "";
-      var sameOk = false;
-      var beforeAfterLen = Math.min(6, beforeClean.length, afterClean.length);
-      if (beforeAfterLen > 0 && beforeClean.substring(0, beforeAfterLen) === afterClean.substring(0, beforeAfterLen)) {
-        sameOk = true;
-      }
-      if (!sameOk && fullClean !== "") {
-        var afterFullLen = Math.min(6, afterClean.length, fullClean.length);
-        if (afterFullLen > 0 && afterClean.substring(0, afterFullLen) === fullClean.substring(0, afterFullLen)) {
-          sameOk = true;
-        }
-      }
-      if (!sameOk) {
-        log("[tag补读] 返回后标题不一致（补读前=\"" + beforeTitle + "\" 返回后=\"" + afterTitle + "\"），跳过当前视频");
-        return { ok: false, tags: [], fullTitle: "", sameVideo: false };
-      }
+    if (!isSameVideoTitle(beforeTitle, afterTitle, fullTitle)) {
+      log("[tag补读] 返回后标题不一致（补读前=\"" + beforeTitle + "\" 返回后=\"" + afterTitle + "\"），跳过当前视频");
+      return { ok: false, tags: [], fullTitle: "", sameVideo: false };
     }
     return { ok: true, tags: tags, fullTitle: fullTitle, sameVideo: true };
   } catch (e) {
@@ -1584,8 +1676,24 @@ function filterVideo(cfg) {
     tags = extractTags(nodes, titleInfo, H);
   }
 
+  // 先用标题/现有 tag 做快筛：黑名单命中直接跳过，无黑名单且白名单已命中直接放行，避免无谓进详情页
+  var needDetailFallback = false;
   if (cfg.matchTag && tags.length === 0 && cfg.tagDetailFallback === true &&
     ((cfg.white && cfg.white.length > 0) || (cfg.black && cfg.black.length > 0))) {
+    var preJd = judgeContent(title, tags, cfg);
+    var titleHitBlack = (preJd.reason.indexOf("black:") === 0);
+    var titleHitWhite = (preJd.action === "share" && preJd.reason.indexOf("white:") === 0);
+    var hasBlack = (cfg.black && cfg.black.length > 0);
+    if (titleHitBlack) {
+      log("[tag补读] 标题已命中黑名单，跳过补读");
+    } else if (titleHitWhite && !hasBlack) {
+      log("[tag补读] 标题已命中白名单，跳过补读");
+    } else {
+      needDetailFallback = true;
+    }
+  }
+
+  if (needDetailFallback) {
     var res = readTagsFromDetailPage();
     if (!res) res = { ok: false, tags: [], fullTitle: "", sameVideo: false };
     if (res.sameVideo === false) {
@@ -1711,9 +1819,9 @@ function waitLeaveBili(ms, targetPkg) {
   return last !== "" && last !== BILI_PKG && last !== "com.android.systemui";
 }
 
-// 采集当前页面节点的原始 UiObject 与数据（统一入口，供 collectNodeInfos 与外部 App 操作使用）
+// 采集当前页面节点的原始 UiObject 与数据（统一入口，O(n) 哈希去重）
 function collectRawInfos() {
-  var raw = [], seen = [], out = [], i;
+  var raw = [], seenMap = {}, hasOwn = Object.prototype.hasOwnProperty, out = [], i;
   try {
     var a = textMatches(/[\s\S]+/).find();
     if (a) for (i = 0; i < a.length; i++) raw.push(a[i]);
@@ -1737,9 +1845,9 @@ function collectRawInfos() {
     if (typeof cy !== "number" || isNaN(cy)) cy = 0;
     if (typeof w !== "number" || isNaN(w)) w = 0;
     if (typeof h !== "number" || isNaN(h)) h = 0;
-    var key = t + "|" + d + "|" + cx + "|" + cy;
-    if (seen.indexOf(key) >= 0) continue;
-    seen.push(key);
+    var key = t + "\x01" + d + "\x01" + cx + "\x01" + cy;
+    if (hasOwn.call(seenMap, key)) continue;
+    seenMap[key] = true;
     try { pkg = String(n.packageName() || ""); } catch (e6) {}
     try { cls = String(n.className() || ""); } catch (e7) {}
     try { clk = n.clickable() === true; } catch (e8) {}
@@ -2076,8 +2184,7 @@ function shareToExternal(platformDef, targetName) {
     (platformDef.key === "wechat" ? EXT_WECHAT_WINDOW_WAIT : 0);
   if (winWait > 0) {
     log("[外部] 等待" + (platformDef.key === "qq" ? "QQ" : "微信") + "小窗加载完成（" + winWait + "ms）");
-    for (var ww = 0; ww < winWait && !stopFlag; ww += 100) sleep(100);
-    if (stopFlag) return failExt("pick-target", "[外部] 收到停止，中止等待外部窗口加载", false);
+    if (!sleepInterruptible(winWait)) return failExt("pick-target", "[外部] 收到停止，中止等待外部窗口加载", false);
   }
 
   var clickedConfirm = false, confirmInfo = null, hadNoConfirm = false;
@@ -2165,23 +2272,66 @@ function shareToExternal(platformDef, targetName) {
   return { ok: false, stage: finalStage };
 }
 
+// ================= 分享历史去重 =================
+function loadSharedHistory() {
+  try {
+    if (!appStore) return [];
+    var arr = appStore.get("sharedHistory", []);
+    return Array.isArray(arr) ? arr.slice(-MAX_SHARED_HISTORY) : [];
+  } catch (e) { return []; }
+}
+
+function saveSharedHistory() {
+  try {
+    if (!appStore) return;
+    if (sharedHistory.length > MAX_SHARED_HISTORY) {
+      sharedHistory = sharedHistory.slice(-MAX_SHARED_HISTORY);
+    }
+    appStore.put("sharedHistory", sharedHistory);
+  } catch (e) {}
+  updateHistoryHint();
+}
+
+function hasSharedKey(key) {
+  if (!key) return false;
+  return sharedHistory.indexOf(key) >= 0;
+}
+
+function markSharedKey(key) {
+  if (!key) return;
+  if (sharedHistory.indexOf(key) >= 0) return;
+  sharedHistory.push(key);
+  saveSharedHistory();
+}
+
+function updateHistoryHint() {
+  try {
+    var cnt = sharedHistory ? sharedHistory.length : 0;
+    ui.run(function () { ui.historyHint.setText("已记录 " + cnt + " 条分享历史"); });
+  } catch (e) {}
+}
+
 // ================= 主逻辑 =================
 function run(friends, watchSec, maxShare, cfg) {
-  log("===== 版本 v5.1 优化调优版（标题/tag 筛选 / 竖屏流恢复 / 微信·QQ 精确匹配与确认发送 / 自动返回B站 / 随机观看间隔）=====");
+  log("===== 版本 v5.2 稳定增强版（快筛提速 / B站与外部精确匹配 / 配置持久化 / 去重防重复 / 平台熔断 / 可中断等待）=====");
   if (cfg && cfg.white && cfg.black) {
     log("白名单 " + cfg.white.length + " 词：" + (cfg.white.length ? cfg.white.join(" / ") : "（空，全发）") +
       "；黑名单 " + cfg.black.length + " 词：" + (cfg.black.length ? cfg.black.join(" / ") : "（空）"));
   }
   log("启动中，等待打开B站...");
   try { app.launch("tv.danmaku.bili"); } catch (e) { log("请确认已安装B站"); return; }
-  sleep(3000);
+  sleepInterruptible(3000);
+  if (stopFlag) return;
   if (!ensureVerticalFeedReady(15000)) {
     log("没检测到视频页（未能在限定时间内进入竖屏视频流），请确认B站已打开竖屏视频后重试");
     return;
   }
   log("启动就绪：竖屏视频流");
 
-  var shared = 0, skipped = 0, guard = 0;
+  var shared = 0, skipped = 0, dupSkipped = 0, guard = 0;
+  var extFailStreak = {};
+  var extDisabled = {};
+  var hasOwn = Object.prototype.hasOwnProperty;
 
   while (shared < maxShare && !stopFlag && guard < maxShare * 10) {
     guard++;
@@ -2189,8 +2339,8 @@ function run(friends, watchSec, maxShare, cfg) {
     if (liveSignal()) {
       log("直播间，滑走");
       skipped++;
-      sleep(LIVE_SKIP_WAIT);
-      if (!nextVideo()) break;
+      sleepInterruptible(LIVE_SKIP_WAIT);
+      if (stopFlag || !nextVideo()) break;
       continue;
     }
 
@@ -2199,13 +2349,25 @@ function run(friends, watchSec, maxShare, cfg) {
     }
     var node = waitShareNode(FIND_SHARE_TRIES * 400);
     if (!node) {
-      sleep(1500);
+      sleepInterruptible(1500);
+      if (stopFlag) break;
       node = findShareNode();
     }
     if (!node) {
       log("无分享按钮，滑走");
       skipped++;
-      sleep(LIVE_SKIP_WAIT);
+      sleepInterruptible(LIVE_SKIP_WAIT);
+      if (stopFlag || !nextVideo()) break;
+      continue;
+    }
+
+    // 预读标题做去重检查
+    var preTitle = readTitle();
+    var preKey = normalizeVideoKey(preTitle);
+    if (cfg && cfg.skipDuplicate === true && preKey !== "" && hasSharedKey(preKey)) {
+      log("已分享过该视频（去重），滑走：" + preTitle);
+      skipped++;
+      dupSkipped++;
       if (!nextVideo()) break;
       continue;
     }
@@ -2220,19 +2382,27 @@ function run(friends, watchSec, maxShare, cfg) {
     var watchMs = watchSec * 1000 + rnd(0, WATCH_JITTER_MS * 2) - WATCH_JITTER_MS;
     if (watchMs < 300) watchMs = 300;
     log("观看中...（已分享 " + shared + " 次，本次观看 " + watchMs + "ms）");
-    sleep(watchMs);
-    sleepR(0, 800);
-    if (stopFlag) break;
+    if (!sleepInterruptible(watchMs + rnd(0, 800))) break;
     if (liveSignal()) { log("观看中变成直播间，跳过"); if (!nextVideo()) break; continue; }
 
     // 进入分享阶段前记录当前视频标题（即使 matchTitle=false 也读一次）
     var videoTitle = readTitle();
+    var videoKey = normalizeVideoKey(videoTitle || preTitle);
+    if (cfg && cfg.skipDuplicate === true && videoKey !== "" && hasSharedKey(videoKey)) {
+      log("已分享过该视频（去重），滑走：" + videoTitle);
+      skipped++;
+      dupSkipped++;
+      if (!nextVideo()) break;
+      continue;
+    }
+    var sharedThisVideo = false;
 
     for (var i = 0; i < friends.length && shared < maxShare && !stopFlag; i++) {
       var name = friends[i];
       log("分享给好友：" + name);
       if (shareToFriend(name)) {
         shared++;
+        sharedThisVideo = true;
         log("第 " + shared + " 次：已分享给 " + name);
       } else {
         log("分享给 " + name + " 失败");
@@ -2245,6 +2415,7 @@ function run(friends, watchSec, maxShare, cfg) {
       for (var p = 0; p < cfg.extPlan.length && shared < maxShare && !stopFlag && !restartLoop; p++) {
         var task = cfg.extPlan[p];
         if (!task) continue;
+        if (hasOwn.call(extDisabled, task.key) && extDisabled[task.key]) continue;
         var targets = task.targets || [];
         var platDef = EXT_PLATFORMS[task.key];
         if (!platDef) {
@@ -2257,10 +2428,22 @@ function run(friends, watchSec, maxShare, cfg) {
           var res = shareToExternal(platDef, tName);
           if (res && res.ok === true) {
             shared++;
+            sharedThisVideo = true;
+            extFailStreak[task.key] = 0;
             log("第 " + shared + " 次：已分享到 " + platDef.label + (tName ? "（" + tName + "）" : ""));
           } else {
             var stg = (res && res.stage) ? res.stage : "unknown";
             log("分享到 " + platDef.label + " 失败（" + stg + "）");
+            if (stg === "not-jumped" || stg === "no-entry") {
+              var prevStreak = hasOwn.call(extFailStreak, task.key) ? extFailStreak[task.key] : 0;
+              extFailStreak[task.key] = prevStreak + 1;
+              if (extFailStreak[task.key] >= EXT_FAIL_BREAK_THRESHOLD) {
+                extDisabled[task.key] = true;
+                log("[熔断] " + platDef.label + " 连续失败 " + extFailStreak[task.key] + " 次（" + stg + "），本次运行跳过该平台");
+              }
+            } else {
+              extFailStreak[task.key] = 0;
+            }
           }
 
           if (!onVideoPage() && !ensureVerticalFeedReady(5000)) {
@@ -2271,7 +2454,7 @@ function run(friends, watchSec, maxShare, cfg) {
 
           if (!stopFlag && videoTitle !== "") {
             var nowTitle = readTitle();
-            if (nowTitle !== "" && nowTitle !== videoTitle) {
+            if (!isSameVideoTitle(videoTitle, nowTitle, "")) {
               log("返回后视频已切换，停止本条剩余分享");
               restartLoop = true;
               break;
@@ -2280,14 +2463,16 @@ function run(friends, watchSec, maxShare, cfg) {
         }
       }
     }
+    if (sharedThisVideo && videoKey !== "") markSharedKey(videoKey);
     if (restartLoop) continue;
     if (stopFlag) break;
 
     if (!nextVideo()) break;
   }
 
-  if (stopFlag) { log("已停止：共分享 " + shared + " 次，跳过 " + skipped + " 个"); }
-  else { log("完成：共分享 " + shared + " 次，跳过 " + skipped + " 个"); }
+  var dupNote = dupSkipped > 0 ? ("（含去重 " + dupSkipped + " 个）") : "";
+  if (stopFlag) { log("已停止：共分享 " + shared + " 次，跳过 " + skipped + " 个" + dupNote); }
+  else { log("完成：共分享 " + shared + " 次，跳过 " + skipped + " 个" + dupNote); }
 }
 
 // ================= 关键词预览 =================
@@ -2327,19 +2512,150 @@ function bindPreviewWatcher(view) {
   } catch (e2) {}
 }
 
+// ================= 配置持久化 & UI 状态刷新 =================
+function loadSavedConfig() {
+  if (!appStore) return;
+  try {
+    var cfg = appStore.get("uiConfig", null);
+    if (!cfg || typeof cfg !== "object") return;
+    var textKeys = ["friends", "wechatTarget", "qqTarget", "whiteKeywords", "blackKeywords", "watchSec", "maxShare"];
+    for (var i = 0; i < textKeys.length; i++) {
+      var tk = textKeys[i];
+      if (typeof cfg[tk] === "string" && ui[tk]) {
+        try { ui[tk].setText(cfg[tk]); } catch (e1) {}
+      }
+    }
+    var swKeys = ["matchTitle", "matchTag", "tagDetailFallback", "extWechat", "extMoments", "extQQ", "extQzone", "extWeibo", "targetStrictSep", "skipDuplicate"];
+    for (var j = 0; j < swKeys.length; j++) {
+      var sk = swKeys[j];
+      if (typeof cfg[sk] === "boolean" && ui[sk]) {
+        try { ui[sk].setChecked(cfg[sk]); } catch (e2) {}
+      }
+    }
+  } catch (eLoad) {}
+}
+
+function saveUiConfig() {
+  if (!appStore) return;
+  try {
+    var cfg = {
+      friends: String(ui.friends.text() || ""),
+      wechatTarget: String(ui.wechatTarget.text() || ""),
+      qqTarget: String(ui.qqTarget.text() || ""),
+      whiteKeywords: String(ui.whiteKeywords.text() || ""),
+      blackKeywords: String(ui.blackKeywords.text() || ""),
+      watchSec: String(ui.watchSec.text() || "5"),
+      maxShare: String(ui.maxShare.text() || "30"),
+      matchTitle: ui.matchTitle.isChecked() === true,
+      matchTag: ui.matchTag.isChecked() === true,
+      tagDetailFallback: ui.tagDetailFallback.isChecked() === true,
+      extWechat: ui.extWechat.isChecked() === true,
+      extMoments: ui.extMoments.isChecked() === true,
+      extQQ: ui.extQQ.isChecked() === true,
+      extQzone: ui.extQzone.isChecked() === true,
+      extWeibo: ui.extWeibo.isChecked() === true,
+      targetStrictSep: ui.targetStrictSep.isChecked() === true,
+      skipDuplicate: ui.skipDuplicate.isChecked() === true
+    };
+    appStore.put("uiConfig", cfg);
+  } catch (eSave) {}
+}
+
+function isAccEnabled() {
+  try { return auto.service != null; } catch (e) { return false; }
+}
+
+function updateAccessibilityBadge() {
+  try {
+    var on = isAccEnabled();
+    ui.run(function () {
+      if (on) {
+        ui.openAcc.setText("无障碍已开启 ✓");
+        ui.openAcc.setTextColor(colors.parseColor("#2e7d32"));
+        ui.accCard.attr("cardBackgroundColor", "#e8f5e9");
+      } else {
+        ui.openAcc.setText("去开启「无障碍服务」(・ω・)ノ");
+        ui.openAcc.setTextColor(colors.parseColor("#fb7299"));
+        ui.accCard.attr("cardBackgroundColor", "#ffffff");
+      }
+    });
+  } catch (e) {}
+}
+
+function setRunningUi(running) {
+  try {
+    ui.run(function () {
+      if (running) {
+        ui.start.setText("运行中…");
+        ui.startCard.attr("cardBackgroundColor", "#f4b0c3");
+        ui.stopCard.attr("cardBackgroundColor", "#ff5c8a");
+        ui.stop.setTextColor(colors.parseColor("#ffffff"));
+      } else {
+        ui.start.setText("开始 (≧▽≦)");
+        ui.startCard.attr("cardBackgroundColor", "#fb7299");
+        ui.stopCard.attr("cardBackgroundColor", "#f1f2f5");
+        ui.stop.setTextColor(colors.parseColor("#555555"));
+      }
+    });
+  } catch (e) {}
+}
+
+function showLogDialog() {
+  var content = "暂无日志（运行后生成于 " + LOG_FILE + "）";
+  try {
+    if (files.exists(LOG_FILE)) {
+      var raw = files.read(LOG_FILE);
+      var lines = raw.split(/\r?\n/);
+      if (lines.length > 100) lines = lines.slice(lines.length - 100);
+      content = lines.join("\n") || "日志为空";
+    }
+  } catch (e) { content = "读取日志失败：" + e; }
+  try {
+    dialogs.build({
+      title: "最近运行日志（最多 100 行）",
+      content: content,
+      positive: "关闭",
+      neutral: "复制全部",
+      negative: "清空日志"
+    }).on("neutral", function () {
+      try { setClip(content); toast("已复制日志"); } catch (e2) {}
+    }).on("negative", function () {
+      try { files.write(LOG_FILE, ""); toast("已清空日志"); } catch (e3) {}
+    }).show();
+  } catch (eDlg) {
+    try { alert("最近运行日志", content); } catch (e4) {}
+  }
+}
+
 try {
+  loadSavedConfig();
+  sharedHistory = loadSharedHistory();
+  updateHistoryHint();
   bindPreviewWatcher(ui.whiteKeywords);
   bindPreviewWatcher(ui.blackKeywords);
   updateKeywordPreview();
+  updateAccessibilityBadge();
+  ui.emitter.on("resume", function () { updateAccessibilityBadge(); });
 } catch (e) {}
 
 // ================= 按钮事件 =================
 function startAutomation() {
+  if (autoRunning) {
+    toast("已经在运行中啦，如需中止请点「停止」或按音量键");
+    return;
+  }
+
+  var strictSep = false, skipDuplicate = true;
+  try { strictSep = ui.targetStrictSep.isChecked() === true; } catch (eSep) {}
+  try { skipDuplicate = ui.skipDuplicate.isChecked() === true; } catch (eDup) {}
+
   var friendsText = "";
   try { friendsText = ui.friends.text(); } catch (e) { friendsText = ""; }
-  var friends = splitTokens(friendsText);
-  var watchSec = parseInt(ui.watchSec.text()) || 5;
-  var maxShare = parseInt(ui.maxShare.text()) || 30;
+  var friends = dedupeStrings(splitTargets(friendsText, strictSep));
+  var watchSec = parseInt(ui.watchSec.text(), 10) || 5;
+  var maxShare = parseInt(ui.maxShare.text(), 10) || 30;
+  if (watchSec < 1) watchSec = 1;
+  if (maxShare < 1) maxShare = 1;
 
   updateKeywordPreview();
 
@@ -2376,8 +2692,8 @@ function startAutomation() {
 
   var wechatTargets = [];
   var qqTargets = [];
-  try { wechatTargets = dedupeStrings(splitTokens(ui.wechatTarget.text())); } catch (e11) { wechatTargets = []; }
-  try { qqTargets = dedupeStrings(splitTokens(ui.qqTarget.text())); } catch (e12) { qqTargets = []; }
+  try { wechatTargets = dedupeStrings(splitTargets(ui.wechatTarget.text(), strictSep)); } catch (e11) { wechatTargets = []; }
+  try { qqTargets = dedupeStrings(splitTargets(ui.qqTarget.text(), strictSep)); } catch (e12) { qqTargets = []; }
 
   var extPlan = buildExtPlan(flags, wechatTargets, qqTargets);
   if (flags.wechat && wechatTargets.length === 0) warnings.push("已开启微信好友但未填写微信接收人，已跳过");
@@ -2390,13 +2706,16 @@ function startAutomation() {
     return;
   }
 
+  saveUiConfig();
+
   var cfg = {
     white: white,
     black: black,
     matchTitle: matchTitle,
     matchTag: matchTag,
     tagDetailFallback: tagDetailFallback,
-    extPlan: extPlan
+    extPlan: extPlan,
+    skipDuplicate: skipDuplicate
   };
 
   var whiteShow = white.length > 0 ? (white.slice(0, 12).join(" / ") + (white.length > 12 ? " …" : "")) : "（空，全发）";
@@ -2404,15 +2723,23 @@ function startAutomation() {
   var summary = "白名单 " + white.length + " 词：" + whiteShow + "；黑名单 " + black.length + " 词：" + blackShow;
 
   stopFlag = false;
+  autoRunning = true;
+  setRunningUi(true);
   ui.run(function () {
     ui.status.setText("开始：共 " + friends.length + " 位好友，外部任务 " + extPlan.length +
       " 个，每个视频看 " + watchSec + " 秒，最多 " + maxShare + " 次；" + summary);
   });
-  autoRunning = true;
   setVolumeKeyIntercept(true);
   startVolumeMonitor();
   threads.start(function () {
-    try { run(friends, watchSec, maxShare, cfg); } finally { autoRunning = false; setVolumeKeyIntercept(false); volumeMonitorRunning = false; }
+    try {
+      run(friends, watchSec, maxShare, cfg);
+    } finally {
+      autoRunning = false;
+      setVolumeKeyIntercept(false);
+      volumeMonitorRunning = false;
+      setRunningUi(false);
+    }
   });
 }
 
@@ -2422,6 +2749,14 @@ ui.stop.click(function () {
   stopFlag = true;
   ui.run(function () { ui.status.setText("正在停止..."); });
   toast("正在停止");
+});
+
+ui.viewLog.click(function () { showLogDialog(); });
+
+ui.clearHistory.click(function () {
+  sharedHistory = [];
+  saveSharedHistory();
+  toast("已清空分享历史");
 });
 
 ui.openAcc.click(function () {
@@ -2481,4 +2816,9 @@ try {
   events.observeKey();
   events.onKeyDown("volume_up", function () { stopByVolumeKey(); });
   events.onKeyDown("volume_down", function () { stopByVolumeKey(); });
+  events.on("exit", function () {
+    volumeMonitorRunning = false;
+    autoRunning = false;
+    setVolumeKeyIntercept(false);
+  });
 } catch (eVolKey) { log("[音量键] 监听初始化失败：" + eVolKey); }
